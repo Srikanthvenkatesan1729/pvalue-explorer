@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P-value explorer</title>
+<meta name="claude:search" content="An interactive explainer of the p-value for a one-sample z or t test. Learners move sliders for the sample average, sample size and spread, switch between one-sided and two-sided tests and pick a significance level, and watch the shaded tail area and the reject decision update. It also replays the experiment by simulation, runs a thousand studies to show false alarms and power, and ends with true-or-false myths about p-values. Also called a hypothesis testing visualiser or statistics teaching tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0b0b0b,#f2f2f2);--mute:light-dark(#555555,#a8a8a8);
+--line:light-dark(#dcdcdc,#2c2c2c);--soft:light-dark(#f3f3f3,#141414);
+--field:light-dark(#b8f5d0,#0e2619);--fink:light-dark(#05110a,#b8f5d0);
+--tail:light-dark(#128a4e,#b8f5d0);--crit:light-dark(#ececec,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:10px}
+h3{font-size:19px;line-height:1.25}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.lede{color:var(--mute);font-size:17px;margin-top:12px}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;margin-top:18px;padding-bottom:2px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px}
+nav.scroll a:hover{background:var(--soft)}
+#explore{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.field{background:var(--field);color:var(--fink);padding:clamp(22px,3.5vw,44px) clamp(16px,3.5vw,44px)}
+.panel{padding:clamp(22px,3.5vw,44px) clamp(16px,3.5vw,44px)}
+.story{font-size:17px}
+.hyp{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:14px 0 18px;font-size:16px}
+.hyp b{font-family:"Space Grotesk",sans-serif}
+.big{font-size:clamp(56px,8vw,96px);letter-spacing:-0.02em;margin:4px 0 6px}
+.cap{font-size:14px;opacity:.8;margin-bottom:4px}
+.verdict{font-weight:600;font-size:18px;margin:10px 0 6px}
+.analogy{border-top:1px solid color-mix(in srgb,var(--fink) 30%,transparent);margin-top:18px;padding-top:14px;font-size:15px}
+svg{display:block;width:100%;overflow:visible}
+#chart{height:300px}#hist{height:260px}#phist{height:240px}
+svg text{fill:var(--ink);font:13px Inter,system-ui,sans-serif}
+svg .m{fill:var(--mute)}
+.curve{fill:none;stroke:var(--ink);stroke-width:2.2}
+.tailf{fill:var(--tail);opacity:.85}
+.critr{fill:var(--crit)}
+.critl{stroke:var(--mute);stroke-width:1.4;stroke-dasharray:5 4}
+.obs{stroke:var(--ink);stroke-width:2}
+.axis{stroke:var(--ink);stroke-width:1.2}
+.tick{stroke:var(--mute)}
+.bar{fill:light-dark(#cfcfcf,#3a3a3a)}
+.barx{fill:var(--tail)}
+.exp{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:4 3}
+.formula{font-size:15px;background:var(--soft);border-radius:8px;padding:10px 12px;margin:10px 0 16px;overflow-x:auto;white-space:nowrap}
+.axcap{font-size:13px;color:var(--mute);margin-top:2px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px 22px}
+.ctl label,.ctl .lab{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:500}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+input[type=range]:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--tail);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.go{background:var(--ink);color:var(--bg)}
+button:hover{filter:brightness(.95)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,48px);align-items:start}
+.stat{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(34px,5vw,52px);line-height:1}
+.statl{color:var(--mute);font-size:14px;margin:4px 0 16px}
+.note{font-size:14px;color:var(--mute)}
+.hl{background:var(--field);color:var(--fink);padding:2px 6px;border-radius:4px}
+.alt{background:var(--soft)}
+#myths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:20px}
+.myth{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg);display:flex;flex-direction:column}
+.myth h3{margin-bottom:12px}
+.myth .ans{margin-top:12px;font-size:15px}
+.myth .ans[hidden]{display:none}
+.myth .tag{font-weight:600}
+.ok{color:var(--tail)}
+.def{font-size:clamp(19px,2.4vw,24px);line-height:1.4;max-width:60ch;font-family:"Space Grotesk",sans-serif;font-weight:500}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:860px){#explore,.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>What a p-value tells you</h1>
+<p class="lede">Move the sliders and watch the answer change. Everything below is worked out live from the same sample.</p>
+<nav class="scroll" aria-label="Sections">
+<a href="#explore">Explore</a><a href="#replay">Replay the sample</a><a href="#studies">Run 1,000 studies</a><a href="#mythsec">Myths</a>
+</nav>
+</div></header>
+
+<section id="explore" aria-label="P-value explorer">
+<div class="field">
+<p class="story">A tea stall says every cup holds <b>150 ml</b>. You measure <b id="s_n">25</b> cups and get an average of <b id="s_x">146.0 ml</b>. Cup volumes vary with a standard deviation of <b id="s_sd">10 ml</b>. Is the claim believable?</p>
+<div class="hyp"><b>H₀</b><span>μ = 150 ml (the claim is true)</span><b>H₁</b><span id="h1">μ ≠ 150 ml</span></div>
+<div class="cap">p-value</div>
+<div class="big" id="pbig">0.0455</div>
+<p id="sentence"></p>
+<div class="verdict" id="verdict"></div>
+<p id="verdict2"></p>
+<div class="analogy"><b>Think of a court.</b> H₀ is "innocent until proven guilty". The p-value asks: if the accused really were innocent, how often would evidence at least this strong turn up? Rarely means we doubt innocence. Often means we can't convict, which is not the same as proving innocence.</div>
+</div>
+<div class="panel">
+<h3>If the claim is true, this is how the test statistic behaves</h3>
+<svg id="chart" role="img" aria-label="Sampling distribution under the null hypothesis with the p-value shaded"></svg>
+<div class="axcap" id="axcap">Top row: test statistic. Bottom row: the sample average in ml that gives it.</div>
+<div class="formula" id="f1"></div>
+<div class="controls">
+<div class="ctl"><label for="xbar">Sample average x̄ <output id="o_x">146.0 ml</output></label><input type="range" id="xbar" min="140" max="160" step="0.1" value="146"></div>
+<div class="ctl"><label for="n">Number of cups n <output id="o_n">25</output></label><input type="range" id="n" min="4" max="400" step="1" value="25"></div>
+<div class="ctl"><label for="sd"><span id="sdname">Spread σ</span> <output id="o_sd">10 ml</output></label><input type="range" id="sd" min="2" max="25" step="0.5" value="10"></div>
+<div class="ctl"><span class="lab">Alternative H₁</span><div class="seg" id="altseg" role="group" aria-label="Alternative hypothesis">
+<button data-v="two" aria-pressed="true">μ ≠ 150</button><button data-v="less" aria-pressed="false">μ &lt; 150</button><button data-v="greater" aria-pressed="false">μ &gt; 150</button></div></div>
+<div class="ctl"><span class="lab">Significance level α</span><div class="seg" id="aseg" role="group" aria-label="Significance level">
+<button data-v="0.1" aria-pressed="false">0.10</button><button data-v="0.05" aria-pressed="true">0.05</button><button data-v="0.01" aria-pressed="false">0.01</button></div></div>
+<div class="ctl"><span class="lab">Test</span><div class="seg" id="tseg" role="group" aria-label="Test">
+<button data-v="z" aria-pressed="true">z (σ known)</button><button data-v="t" aria-pressed="false">t (σ estimated)</button></div></div>
+</div>
+<p class="note" style="margin-top:14px">Green area = the p-value. Grey band past the dashed line = the rejection region for your α. Your result lands inside the grey band exactly when p ≤ α.</p>
+</div>
+</section>
+
+<section class="band"><div class="wrap">
+<p class="def">The p-value is the probability, <span class="hl">assuming H₀ is true</span>, of getting a result at least as extreme as the one you actually got.</p>
+<p class="note">It measures how surprising your data would be in a world where nothing is going on. It is not the chance that H₀ is true.</p>
+</div></section>
+
+<section class="band alt" id="replay"><div class="wrap">
+<h2>Replay the sample in a world where the claim is true</h2>
+<p>Here the computer pours cups from a stall that really does average 150 ml, with the same n and spread as above. Each draw is one fresh sample of cups. The share of samples at least as extreme as yours is the p-value, found by brute force.</p>
+<div class="two">
+<div>
+<div class="stat" id="simp">–</div>
+<div class="statl" id="simpl">simulated p-value</div>
+<div class="stat" id="exactp">–</div>
+<div class="statl">exact p-value from the formula</div>
+<p id="simtxt"></p>
+<p class="note" id="last"></p>
+</div>
+<div>
+<svg id="hist" role="img" aria-label="Histogram of simulated test statistics"></svg>
+<div class="axcap">Each bar counts simulated samples. Green bars are at least as extreme as yours. The dashed curve is what theory predicts.</div>
+<div class="row">
+<button class="go" id="d1">Draw 1 sample</button><button id="d100">Draw 100</button><button id="d1000">Draw 1,000</button><button id="dreset">Start over</button>
+</div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="studies"><div class="wrap">
+<h2>Run the same study 1,000 times</h2>
+<p>Now you choose the truth. Each study measures n fresh cups and computes its own p-value with the test and α from the top. Watch where the p-values land.</p>
+<div class="two">
+<div>
+<div class="ctl"><label for="mu">True average of the stall μ <output id="o_mu">150.0 ml</output></label><input type="range" id="mu" min="140" max="160" step="0.5" value="150"></div>
+<div class="row"><button class="go" id="r1000">Run 1,000 more studies</button><button id="rreset">Start over</button></div>
+<div class="stat" id="rej">–</div>
+<div class="statl" id="rejl">of studies gave p ≤ α</div>
+<p id="studytxt"></p>
+</div>
+<div>
+<svg id="phist" role="img" aria-label="Histogram of p-values from many studies"></svg>
+<div class="axcap" id="phcap">p-values from 0 to 1, in steps of 0.05. Green = p ≤ α, so the test rejects H₀.</div>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="mythsec"><div class="wrap">
+<h2>True or false?</h2>
+<p>Common ideas about p-values. Pick an answer to see why.</p>
+<div id="myths"></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>One-sample tests of μ₀ = 150 ml. The z test uses the normal distribution; the t test uses Student's t with n − 1 degrees of freedom. Simulations draw cup volumes from a normal distribution. The tea stall is a made-up example.</p>
+</div></footer>
+
+<script>
+/* Distribution maths for the p-value explorer: normal and Student t. */
+(function (root) {
+  const SQ2 = Math.SQRT2;
+  // Complementary error function (Numerical Recipes erfcc, relative error < 1.2e-7)
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function lgamma(x) {
+    const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    x -= 1;
+    let a = c[0];
+    const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function betacf(a, b, x) {
+    const F = 1e-300, qab = a + b, qap = a + 1, qam = a - 1;
+    let c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < F) d = F;
+    d = 1 / d;
+    let h = d;
+    for (let m = 1; m <= 500; m++) {
+      const m2 = 2 * m;
+      let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F;
+      c = 1 + aa / c; if (Math.abs(c) < F) c = F;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < F) d = F;
+      c = 1 + aa / c; if (Math.abs(c) < F) c = F;
+      d = 1 / d;
+      const del = d * c;
+      h *= del;
+      if (Math.abs(del - 1) < 1e-15) break;
+    }
+    return h;
+  }
+  // Regularised incomplete beta I_x(a, b)
+  function ibeta(a, b, x) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  const normal = {
+    pdf: x => Math.exp(-(x ** 2) / 2) / Math.sqrt(2 * Math.PI),
+    upper: x => 0.5 * erfc(x / SQ2) // P(Z >= x)
+  };
+  function student(df) {
+    const k = Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2)) / Math.sqrt(df * Math.PI);
+    return {
+      pdf: x => k * Math.pow(1 + x * x / df, -(df + 1) / 2),
+      upper: x => { // P(T >= x)
+        const tail = 0.5 * ibeta(df / 2, 0.5, df / (df + x * x));
+        return x > 0 ? tail : 1 - tail;
+      }
+    };
+  }
+  // x with dist.upper(x) = q, for 0 < q < 0.5 (bisection: plenty fast and exact enough)
+  function invUpper(dist, q) {
+    let lo = 0, hi = 8;
+    while (dist.upper(hi) > q && hi < 1e9) hi *= 2;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      if (dist.upper(mid) > q) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  // p-value for statistic s under dist, alternative 'two' | 'less' | 'greater'
+  function pValue(dist, s, alt) {
+    if (alt === 'greater') return dist.upper(s);
+    if (alt === 'less') return dist.upper(-s);
+    return Math.min(1, 2 * dist.upper(Math.abs(s)));
+  }
+  const api = { erfc, lgamma, ibeta, normal, student, invUpper, pValue };
+  root.PV = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MU0 = 150;
+const S = { xbar: 146, n: 25, sd: 10, alt: 'two', alpha: 0.05, test: 'z', mu: 150 };
+const sim = { stats: [], last: null };
+const st = { ps: [], target: 0 };
+const NS = 'http://www.w3.org/2000/svg';
+
+const fmt = (v, d) => { const s = v.toFixed(d); return (/^-0\.?0*$/.test(s) ? s.slice(1) : s).replace('-', '−'); };
+function fmtP(p) {
+  if (p >= 0.9999) return '1.000';
+  if (p >= 0.0001) return p.toFixed(4);
+  if (p < 1e-12) return '< 10⁻¹²';
+  const e = Math.floor(Math.log10(p)), m = p / 10 ** e;
+  const sup = String(e).replace('-', '⁻').replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
+  return m.toFixed(1) + ' × 10' + sup;
+}
+function pct(p) {
+  const v = p * 100;
+  if (v >= 10) return v.toFixed(0) + '%';
+  if (v >= 1) return v.toFixed(1) + '%';
+  return v.toPrecision(2) + '%';
+}
+const dist = () => S.test === 'z' ? PV.normal : PV.student(S.n - 1);
+const se = () => S.sd / Math.sqrt(S.n);
+const statOf = x => (x - MU0) / se();
+function crit() {
+  const d = dist(), q = S.alt === 'two' ? S.alpha / 2 : S.alpha;
+  return PV.invUpper(d, q);
+}
+const isExtreme = (s, obs) => S.alt === 'two' ? Math.abs(s) >= Math.abs(obs) - 1e-12 : S.alt === 'greater' ? s >= obs - 1e-12 : s <= obs + 1e-12;
+const sym = () => S.test === 'z' ? 'z' : 't';
+
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function range(obs) { return Math.min(12, Math.max(4, Math.ceil(Math.abs(obs) + 1))); }
+
+function drawChart() {
+  const svg = $('chart'), W = svg.clientWidth || 600, H = svg.clientHeight || 300;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const d = dist(), obs = statOf(S.xbar), R = range(obs), c = crit();
+  const L = 10, Rm = 10, T = 34, B = 50, pw = W - L - Rm, ph = H - T - B;
+  const x = v => L + (v + R) / (2 * R) * pw;
+  const ymax = PV.normal.pdf(0) * 1.05;
+  const y = f => T + ph - f / ymax * ph;
+  // rejection region
+  const regs = S.alt === 'two' ? [[-R, -c], [c, R]] : S.alt === 'greater' ? [[c, R]] : [[-R, -c]];
+  for (const [a, b] of regs) if (b > a) svg.append(el('rect', { class: 'critr', x: x(Math.max(a, -R)), y: T, width: Math.max(0, x(Math.min(b, R)) - x(Math.max(a, -R))), height: ph }));
+  // tail area(s)
+  const tails = S.alt === 'two' ? [[-R, -Math.abs(obs)], [Math.abs(obs), R]] : S.alt === 'greater' ? [[obs, R]] : [[-R, obs]];
+  for (const [a, b] of tails) {
+    const lo = Math.max(a, -R), hi = Math.min(b, R);
+    if (hi <= lo) continue;
+    let path = `M${x(lo)},${y(0)}`;
+    const k = 120;
+    for (let i = 0; i <= k; i++) { const v = lo + (hi - lo) * i / k; path += `L${x(v).toFixed(1)},${y(d.pdf(v)).toFixed(1)}`; }
+    path += `L${x(hi)},${y(0)}Z`;
+    svg.append(el('path', { class: 'tailf', d: path }));
+  }
+  // curve
+  let cp = '';
+  for (let i = 0; i <= 300; i++) { const v = -R + 2 * R * i / 300; cp += (i ? 'L' : 'M') + x(v).toFixed(1) + ',' + y(d.pdf(v)).toFixed(1); }
+  svg.append(el('path', { class: 'curve', d: cp }));
+  // axis + ticks
+  svg.append(el('line', { class: 'axis', x1: L, x2: W - Rm, y1: y(0), y2: y(0) }));
+  const step = R > 7 ? 2 : 1, every = (pw / (2 * R / step)) < 52 ? 2 : 1;
+  let idx = 0;
+  for (let v = -R; v <= R + 1e-9; v += step, idx++) {
+    svg.append(el('line', { class: 'tick', x1: x(v), x2: x(v), y1: y(0), y2: y(0) + 5 }));
+    if (idx % every) continue;
+    svg.append(el('text', { x: x(v), y: y(0) + 20, 'text-anchor': 'middle' }, fmt(v, 0)));
+    svg.append(el('text', { class: 'm', x: x(v), y: y(0) + 38, 'text-anchor': 'middle' }, fmt(MU0 + v * se(), 1)));
+  }
+  // critical lines
+  const cl = S.alt === 'two' ? [-c, c] : S.alt === 'greater' ? [c] : [-c];
+  for (const v of cl) if (Math.abs(v) <= R) {
+    svg.append(el('line', { class: 'critl', x1: x(v), x2: x(v), y1: T, y2: y(0) }));
+    const right = v > 0;
+    svg.append(el('text', { class: 'm', x: x(v) + (right ? 5 : -5), y: T + 14, 'text-anchor': right ? 'start' : 'end' }, fmt(v, 2)));
+  }
+  // observed
+  const ox = x(Math.max(-R, Math.min(R, obs)));
+  svg.append(el('line', { class: 'obs', x1: ox, x2: ox, y1: T - 8, y2: y(0) }));
+  const lx = Math.max(L + 70, Math.min(W - Rm - 70, ox));
+  svg.append(el('text', { x: lx, y: T - 14, 'text-anchor': 'middle', 'font-weight': 600 }, `your ${sym()} = ${fmt(obs, 2)}`));
+}
+
+function explain() {
+  const d = dist(), obs = statOf(S.xbar), p = PV.pValue(d, obs, S.alt), df = S.n - 1;
+  $('s_n').textContent = S.n; $('s_x').textContent = S.xbar.toFixed(1) + ' ml';
+  $('s_sd').textContent = S.sd + ' ml';
+  $('o_x').textContent = S.xbar.toFixed(1) + ' ml'; $('o_n').textContent = S.n; $('o_sd').textContent = S.sd + ' ml';
+  $('sdname').textContent = S.test === 'z' ? 'Spread σ' : 'Sample spread s';
+  $('h1').textContent = { two: 'μ ≠ 150 ml (it is different)', less: 'μ < 150 ml (cups are short)', greater: 'μ > 150 ml (cups are over)' }[S.alt];
+  $('pbig').textContent = fmtP(p);
+  const diff = Math.abs(S.xbar - MU0);
+  const phrase = S.alt === 'two' ? `at least ${diff.toFixed(1)} ml away from 150 ml, in either direction,`
+    : S.alt === 'less' ? `of ${S.xbar.toFixed(1)} ml or less` : `of ${S.xbar.toFixed(1)} ml or more`;
+  let freq = p < 1e-6 ? 'fewer than 1 in a million samples' : `about ${pct(p)} of samples`;
+  if (p >= 1e-6 && p < 0.2) freq += ` (roughly 1 in ${Math.round(1 / p).toLocaleString('en-IN')})`;
+  $('sentence').textContent = `If the claim were true, a sample of ${S.n} cups would give an average ${phrase} in ${freq}.`;
+  const rej = p <= S.alpha, a = String(S.alpha).replace(/^0/, '0');
+  $('verdict').textContent = rej ? `p ≤ α = ${a}, so reject H₀.` : `p > α = ${a}, so do not reject H₀.`;
+  $('verdict2').textContent = rej
+    ? 'Your sample would be quite surprising if the claim were true, so you have evidence against the claim.'
+    : 'Your sample is not surprising enough to doubt the claim. That does not prove the claim is true.';
+  const s = sym(), sdS = S.test === 'z' ? 'σ' : 's', D = S.test === 'z' ? 'Z' : `T${String(df).replace(/\d/g, c => '₀₁₂₃₄₅₆₇₈₉'[c])}`;
+  const pf = S.alt === 'two' ? `2 × P(${D} ≥ ${fmt(Math.abs(obs), 2)})` : S.alt === 'greater' ? `P(${D} ≥ ${fmt(obs, 2)})` : `P(${D} ≤ ${fmt(obs, 2)})`;
+  $('f1').textContent = `${s} = (x̄ − 150) / (${sdS}/√n) = (${S.xbar.toFixed(1)} − 150) / (${S.sd}/√${S.n}) = ${fmt(obs, 2)}${S.test === 't' ? `, df = ${df}` : ''}   ·   p = ${pf} = ${fmtP(p)}`;
+  $('axcap').textContent = `Top row: test statistic ${s}. Bottom row: the sample average in ml that gives it (standard error ${se().toFixed(2)} ml).`;
+  drawChart();
+}
+
+// ---------- replay simulation ----------
+let gauss2 = null;
+function randn() {
+  if (gauss2 !== null) { const g = gauss2; gauss2 = null; return g; }
+  let u = 0; while (u === 0) u = Math.random();
+  const v = Math.random(), r = Math.sqrt(-2 * Math.log(u));
+  gauss2 = r * Math.sin(2 * Math.PI * v);
+  return r * Math.cos(2 * Math.PI * v);
+}
+function sampleStat(mu) {
+  let sum = 0, sq = 0;
+  const xs = new Float64Array(S.n);
+  for (let i = 0; i < S.n; i++) { xs[i] = mu + S.sd * randn(); sum += xs[i]; }
+  const m = sum / S.n;
+  if (S.test === 'z') return { m, s: (m - MU0) / se() };
+  for (let i = 0; i < S.n; i++) sq += (xs[i] - m) ** 2;
+  const sdev = Math.sqrt(sq / (S.n - 1));
+  return { m, s: (m - MU0) / (sdev / Math.sqrt(S.n)), sdev };
+}
+function draw(k) {
+  for (let i = 0; i < k; i++) { const r = sampleStat(MU0); sim.stats.push(r.s); sim.last = r; }
+  showSim();
+}
+function showSim() {
+  const obs = statOf(S.xbar), N = sim.stats.length, p = PV.pValue(dist(), obs, S.alt);
+  let ext = 0; for (const s of sim.stats) if (isExtreme(s, obs)) ext++;
+  $('exactp').textContent = fmtP(p);
+  $('simp').textContent = N ? fmtP(ext / N) : '–';
+  $('simpl').textContent = N ? `simulated p-value (${ext.toLocaleString('en-IN')} of ${N.toLocaleString('en-IN')} samples)` : 'simulated p-value';
+  $('simtxt').textContent = N
+    ? `${ext.toLocaleString('en-IN')} of ${N.toLocaleString('en-IN')} pretend samples were at least as extreme as yours. The more you draw, the closer this share gets to the exact p-value.`
+    : 'Draw some samples to start.';
+  if (sim.last) {
+    const L = sim.last, e = isExtreme(L.s, obs);
+    $('last').textContent = `Latest sample: average ${L.m.toFixed(1)} ml${L.sdev ? `, s = ${L.sdev.toFixed(1)} ml` : ''}, ${sym()} = ${fmt(L.s, 2)}. ${e ? 'At least as extreme as yours.' : 'Less extreme than yours.'}`;
+  } else $('last').textContent = '';
+  drawHist();
+}
+function drawHist() {
+  const svg = $('hist'), W = svg.clientWidth || 600, H = svg.clientHeight || 260;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const obs = statOf(S.xbar), R = range(obs), nb = 48, bw = 2 * R / nb, d = dist();
+  const a = new Array(nb).fill(0), b = new Array(nb).fill(0);
+  for (const s of sim.stats) {
+    const i = Math.floor((s + R) / bw);
+    if (i < 0 || i >= nb) continue;
+    (isExtreme(s, obs) ? b : a)[i]++;
+  }
+  const N = sim.stats.length, L = 10, Rm = 10, T = 26, B = 30, pw = W - L - Rm, ph = H - T - B;
+  const ymax = Math.max(1, ...a.map((v, i) => v + b[i]), N * bw * d.pdf(0)) * 1.1;
+  const x = v => L + (v + R) / (2 * R) * pw, y = c => T + ph - c / ymax * ph;
+  const bwpx = pw / nb;
+  for (let i = 0; i < nb; i++) {
+    const x0 = L + i * bwpx;
+    if (a[i]) svg.append(el('rect', { class: 'bar', x: x0 + .5, width: Math.max(1, bwpx - 1), y: y(a[i]), height: y(0) - y(a[i]) }));
+    if (b[i]) svg.append(el('rect', { class: 'barx', x: x0 + .5, width: Math.max(1, bwpx - 1), y: y(a[i] + b[i]), height: y(a[i]) - y(a[i] + b[i]) }));
+  }
+  if (N) {
+    let cp = '';
+    for (let i = 0; i <= 200; i++) { const v = -R + 2 * R * i / 200; cp += (i ? 'L' : 'M') + x(v).toFixed(1) + ',' + y(N * bw * d.pdf(v)).toFixed(1); }
+    svg.append(el('path', { class: 'exp', d: cp }));
+  }
+  svg.append(el('line', { class: 'axis', x1: L, x2: W - Rm, y1: y(0), y2: y(0) }));
+  const step = R > 7 ? 2 : 1, every = (pw / (2 * R / step)) < 40 ? 2 : 1;
+  let idx = 0;
+  for (let v = -R; v <= R + 1e-9; v += step, idx++) if (!(idx % every)) svg.append(el('text', { x: x(v), y: y(0) + 18, 'text-anchor': 'middle' }, fmt(v, 0)));
+  const ob = S.alt === 'two' ? [obs, -obs] : [obs];
+  for (const v of ob) if (Math.abs(v) <= R) svg.append(el('line', { class: 'obs', x1: x(v), x2: x(v), y1: T - 6, y2: y(0) }));
+  const ox = x(Math.max(-R, Math.min(R, obs)));
+  svg.append(el('text', { x: Math.max(L + 70, Math.min(W - Rm - 70, ox)), y: T - 12, 'text-anchor': 'middle', 'font-weight': 600 }, `yours: ${fmt(obs, 2)}`));
+}
+
+// ---------- many studies ----------
+function runStudies(k) {
+  const d = dist();
+  for (let i = 0; i < k; i++) st.ps.push(PV.pValue(d, sampleStat(S.mu).s, S.alt));
+  showStudies();
+}
+function power() {
+  if (S.test !== 'z') return null;
+  const c = crit(), delta = (S.mu - MU0) / se(), U = PV.normal.upper;
+  if (S.alt === 'two') return U(c - delta) + U(c + delta);
+  if (S.alt === 'greater') return U(c - delta);
+  return U(c + delta);
+}
+function showStudies() {
+  const N = st.ps.length;
+  let r = 0; for (const p of st.ps) if (p <= S.alpha) r++;
+  $('o_mu').textContent = S.mu.toFixed(1) + ' ml';
+  $('rej').textContent = N ? pct(r / N) : '–';
+  $('rejl').textContent = N ? `of ${N.toLocaleString('en-IN')} studies gave p ≤ ${S.alpha} and rejected H₀` : 'of studies gave p ≤ α';
+  const a = +(S.alpha * 100).toFixed(1) + '%';
+  let t;
+  if (S.mu === MU0) t = `Here the claim is true, so every rejection is a false alarm (a Type I error). Expect about α = ${a} of studies to reject, and the p-values to spread evenly from 0 to 1.`;
+  else {
+    const pw = power();
+    t = `Here the claim is false (the stall really averages ${S.mu.toFixed(1)} ml), so rejecting is the right call. The share of studies that reject is the test's power${pw != null ? `, which theory puts at ${pct(pw)}` : ''}. Studies that miss make a Type II error. Try a bigger n or a true average further from 150.`;
+  }
+  $('studytxt').textContent = t;
+  drawPHist();
+}
+function drawPHist() {
+  const svg = $('phist'), W = svg.clientWidth || 600, H = svg.clientHeight || 240;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const nb = 20, a = new Array(nb).fill(0), b = new Array(nb).fill(0);
+  for (const p of st.ps) { const i = Math.min(nb - 1, Math.floor(p * nb)); (p <= S.alpha ? b : a)[i]++; }
+  const N = st.ps.length, L = 10, Rm = 10, T = 22, B = 30, pw = W - L - Rm, ph = H - T - B;
+  const ymax = Math.max(1, ...a.map((v, i) => v + b[i]), N / nb * 1.5) * 1.1;
+  const x = v => L + v * pw, y = c => T + ph - c / ymax * ph, bwpx = pw / nb;
+  for (let i = 0; i < nb; i++) {
+    const x0 = L + i * bwpx;
+    if (a[i]) svg.append(el('rect', { class: 'bar', x: x0 + 1, width: bwpx - 2, y: y(a[i]), height: y(0) - y(a[i]) }));
+    if (b[i]) svg.append(el('rect', { class: 'barx', x: x0 + 1, width: bwpx - 2, y: y(a[i] + b[i]), height: y(a[i]) - y(a[i] + b[i]) }));
+  }
+  if (N && S.mu === MU0) {
+    svg.append(el('line', { class: 'exp', x1: L, x2: W - Rm, y1: y(N / nb), y2: y(N / nb) }));
+    svg.append(el('text', { class: 'm', x: W - Rm, y: y(N / nb) - 6, 'text-anchor': 'end' }, 'flat if H₀ is true'));
+  }
+  svg.append(el('line', { class: 'axis', x1: L, x2: W - Rm, y1: y(0), y2: y(0) }));
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) svg.append(el('text', { x: x(v), y: y(0) + 18, 'text-anchor': v === 0 ? 'start' : v === 1 ? 'end' : 'middle' }, String(v)));
+}
+
+// ---------- myths ----------
+const myths = [
+  { q: 'The p-value is the probability that H₀ is true.', a: false,
+    e: 'The p-value is worked out by assuming H₀ is true, so it cannot also measure how likely H₀ is. It is P(data this extreme | H₀), not P(H₀ | data).' },
+  { q: 'p = 0.03 means there is a 3% chance the result happened by chance alone.', a: false,
+    e: 'Same mix-up in other words. It means: if chance alone were at work, results this extreme would show up in 3% of samples.' },
+  { q: 'A large p-value, say 0.42, proves the claim is true.', a: false,
+    e: 'It only means the data are not surprising under H₀. With just 4 cups, the same 4 ml shortfall gives p ≈ 0.42. Small samples miss real differences.',
+    try: { xbar: 146, n: 4, sd: 10, test: 'z', alt: 'two' } },
+  { q: 'A tiny p-value means the effect is large or important.', a: false,
+    e: 'p depends on sample size. With 400 cups, a 1 ml shortfall gives the same p ≈ 0.046 as a 4 ml shortfall with 25 cups. Look at the size of the difference too.',
+    try: { xbar: 149, n: 400, sd: 10, test: 'z', alt: 'two' } },
+  { q: 'Even when H₀ is true, about 5% of studies give p < 0.05.', a: true,
+    e: 'That is what α = 0.05 means: the false alarm rate you agree to. Run 1,000 studies with the true average at 150 ml and count.', go: 'studies' },
+  { q: 'The same data can give a different p-value for a one-sided and a two-sided test.', a: true,
+    e: 'For a symmetric test, the one-sided p in the direction of the data is half the two-sided p: 0.0228 against 0.0455 for the cups.',
+    try: { xbar: 146, n: 25, sd: 10, test: 'z', alt: 'less' } },
+  { q: 'If p > α, we accept H₀.', a: false,
+    e: 'We say we do not reject H₀. The test was set up to look for evidence against H₀, and not finding it is not evidence for H₀.' },
+  { q: 'With p = 0.01 there is a 99% chance that H₁ is true.', a: false,
+    e: 'The p-value says nothing directly about the chance that H₁ is true. That would need prior information about how plausible H₁ was to begin with.' }
+];
+$('myths').innerHTML = myths.map((m, i) => `<div class="myth"><h3>${m.q}</h3>
+<div class="seg" role="group" aria-label="Your answer"><button data-m="${i}" data-v="1" aria-pressed="false">True</button><button data-m="${i}" data-v="0" aria-pressed="false">False</button></div>
+<div class="ans" id="ans${i}" hidden><span class="tag" id="tag${i}"></span> ${m.e}${m.try || m.go ? `<div class="row" style="margin-bottom:0"><button data-show="${i}">Show me</button></div>` : ''}</div></div>`).join('');
+$('myths').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  if (btn.dataset.show != null) {
+    const m = myths[+btn.dataset.show];
+    if (m.try) { Object.assign(S, m.try); syncControls(); changed(); $('explore').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    else { S.mu = MU0; $('mu').value = MU0; st.ps = []; runStudies(1000); $('studies').scrollIntoView({ behavior: 'smooth' }); }
+    save(); return;
+  }
+  const i = +btn.dataset.m, pick = btn.dataset.v === '1', m = myths[i];
+  btn.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  const ok = pick === m.a, tag = $('tag' + i);
+  tag.textContent = (ok ? 'Right. ' : 'Not quite. ') + (m.a ? 'True.' : 'False.');
+  tag.className = 'tag' + (ok ? ' ok' : '');
+  $('ans' + i).hidden = false;
+});
+
+// ---------- wiring ----------
+function syncControls() {
+  $('xbar').value = S.xbar; $('n').value = S.n; $('sd').value = S.sd; $('mu').value = S.mu;
+  for (const [g, k] of [['altseg', 'alt'], ['aseg', 'alpha'], ['tseg', 'test']])
+    $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v) === String(S[k])));
+}
+let raf = 0;
+function changed(keepStudies) {
+  explain();
+  const ns = Math.min(2000, Math.max(sim.stats.length, 0));
+  sim.stats = []; sim.last = null; draw(ns);
+  if (!keepStudies) { const k = Math.min(3000, st.ps.length); st.ps = []; runStudies(k); }
+}
+function schedule(fn) { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { fn(); save(); }); }
+for (const [id, k, f] of [['xbar', 'xbar', parseFloat], ['n', 'n', v => parseInt(v, 10)], ['sd', 'sd', parseFloat]])
+  $(id).addEventListener('input', e => { S[k] = f(e.target.value); schedule(() => changed(k === 'xbar')); });
+$('mu').addEventListener('input', e => { S.mu = parseFloat(e.target.value); $('o_mu').textContent = S.mu.toFixed(1) + ' ml'; schedule(() => { const k = Math.max(1000, Math.min(3000, st.ps.length)); st.ps = []; runStudies(k); }); });
+for (const [g, k, f] of [['altseg', 'alt', v => v], ['aseg', 'alpha', parseFloat], ['tseg', 'test', v => v]])
+  $(g).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[k] = f(b.dataset.v); syncControls(); changed(); save(); });
+$('d1').onclick = () => draw(1);
+$('d100').onclick = () => draw(100);
+$('d1000').onclick = () => draw(1000);
+$('dreset').onclick = () => { sim.stats = []; sim.last = null; showSim(); };
+$('r1000').onclick = () => runStudies(1000);
+$('rreset').onclick = () => { st.ps = []; showStudies(); };
+
+const ro = new ResizeObserver(() => { drawChart(); drawHist(); drawPHist(); });
+ro.observe($('chart')); ro.observe($('hist')); ro.observe($('phist'));
+
+function save() { /* settings kept by claude.hot snapshot */ }
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ ...S }));
+function start(data) {
+  if (data && typeof data === 'object') for (const k in S) if (k in data && typeof data[k] === typeof S[k]) S[k] = data[k];
+  syncControls();
+  explain();
+  draw(500);
+  runStudies(1000);
+}
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
